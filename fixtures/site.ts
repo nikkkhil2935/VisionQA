@@ -35,7 +35,8 @@ export function scenarios(): Scenario[] {
     Array.from({ length: 3 }, (_, seed) =>
       viewports.flatMap((v, i) => {
         const group = page + "-" + seed;
-        const split: Scenario["split"] = (p + seed) % 2 === 0 ? "tuning" : "heldout";
+        const split: Scenario["split"] =
+          (p + seed) % 2 === 0 ? "tuning" : "heldout";
         const candidates = mutations.filter((m) => m !== "mobile_overflow");
         const mutation =
           i === 2 && (p + seed) % 3 === 0
