@@ -1,0 +1,43 @@
+name: Phase 2 parallel verification
+on:
+  push:
+    branches: [phase-2]
+    paths-ignore:
+      - "docs/**"
+      - "**/*.md"
+permissions:
+  contents: read
+concurrency:
+  group: phase-two-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Format explicit initial commit
+        if: contains(github.event.head_commit.message, '[format-phase2]')
+        run: |
+          pnpm format
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -u
+          if ! git diff --cached --quiet; then
+            git commit -m "style: format Phase 2 initial development"
+            git push origin HEAD:phase-2
+          fi
+      - run: git rev-parse HEAD
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm test:integration
