@@ -48,7 +48,7 @@ const evidenceSchema = z.object({
   cls: finite.optional(),
 });
 export type Evidence = z.input<typeof evidenceSchema>;
-const implemented = [
+export const implemented = [
   "horizontal_overflow",
   "clipped_text",
   "broken_image",
