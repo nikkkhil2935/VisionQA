@@ -1,5 +1,5 @@
 packages:
-  - 'apps/*'
-  - 'packages/*'
-  - 'fixtures'
-  - 'evals'
+  - "apps/*"
+  - "packages/*"
+  - "fixtures"
+  - "evals"
