@@ -56,7 +56,12 @@ jobs:
           retention-days: 14
   live:
     needs: verify
-    if: github.event_name == 'workflow_dispatch' && inputs.live && github.ref == 'refs/heads/phase-0'
+    # Explicit opt-in on a trusted phase-0 push, before the workflow is on main.
+    if: >-
+      github.ref == 'refs/heads/phase-0' &&
+      ((github.event_name == 'workflow_dispatch' && inputs.live) ||
+      (github.event_name == 'push' &&
+      contains(github.event.head_commit.message, '[live-eval]')))
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     steps:
