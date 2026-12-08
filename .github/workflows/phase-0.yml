@@ -1,0 +1,86 @@
+name: Phase 0 verification
+on:
+  push:
+    branches: [phase-0]
+    paths-ignore:
+      - "docs/**"
+      - "**/*.md"
+  workflow_dispatch:
+    inputs:
+      live:
+        description: Run the quota-consuming fresh hybrid benchmark
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: phase-zero-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: write
+    env:
+      LIVE: ${{ github.ref == 'refs/heads/phase-0' && ((github.event_name == 'workflow_dispatch' && inputs.live) || (github.event_name == 'push' && contains(github.event.head_commit.message, '[live-hybrid-v3]'))) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Format explicit maintenance commit
+        if: github.event_name == 'push' && github.ref == 'refs/heads/phase-0' && contains(github.event.head_commit.message, '[format-remediation]')
+        run: |
+          pnpm format
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add fixtures evals packages tests
+          if ! git diff --cached --quiet; then
+            git commit -m "style: format Phase 0 hybrid benchmark"
+            git push origin HEAD:phase-0
+          fi
+      - name: Record tested commit
+        run: git rev-parse HEAD
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm test:integration
+      - name: Generate only the new benchmark
+        if: env.LIVE == 'true'
+        run: pnpm exec tsx fixtures/benchmark-capture.ts
+      - uses: actions/upload-artifact@v4
+        if: always() && env.LIVE == 'true'
+        with:
+          name: phase-zero-hybrid-fixtures
+          path: artifacts/benchmark-v3
+          if-no-files-found: warn
+          retention-days: 14
+      - uses: actions/cache/restore@v4
+        if: env.LIVE == 'true'
+        with:
+          path: artifacts/hybrid-v3/checkpoints
+          key: phase0-hybrid-v3-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            phase0-hybrid-v3-
+      - name: Live hybrid evaluation
+        if: env.LIVE == 'true'
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: pnpm exec tsx evals/hybrid-v3.ts
+      - uses: actions/cache/save@v4
+        if: always() && env.LIVE == 'true'
+        with:
+          path: artifacts/hybrid-v3/checkpoints
+          key: phase0-hybrid-v3-${{ github.run_id }}-${{ github.run_attempt }}
+      - uses: actions/upload-artifact@v4
+        if: always() && env.LIVE == 'true'
+        with:
+          name: phase-zero-hybrid-results
+          path: artifacts/hybrid-v3
+          if-no-files-found: warn
+          retention-days: 14

@@ -1,0 +1,35 @@
+{
+  "name": "visionqa",
+  "private": true,
+  "version": "0.0.1",
+  "type": "module",
+  "packageManager": "pnpm@10.11.0",
+  "engines": {
+    "node": ">=22 <23"
+  },
+  "scripts": {
+    "lint": "eslint . && prettier --check .",
+    "format": "prettier --write .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run tests/unit tests/phase0.test.ts",
+    "test:integration": "vitest run tests/integration tests/browser.test.ts",
+    "fixtures:generate": "tsx fixtures/generate.ts",
+    "decisions:smoke": "tsx evals/smoke.ts",
+    "eval": "tsx evals/spike.ts"
+  },
+  "devDependencies": {
+    "@eslint/js": "9.39.1",
+    "@types/node": "22.15.30",
+    "eslint": "9.39.1",
+    "prettier": "3.6.2",
+    "typescript": "5.9.3",
+    "typescript-eslint": "8.46.4",
+    "vitest": "3.2.4",
+    "tsx": "4.20.6",
+    "playwright": "1.56.1"
+  },
+  "dependencies": {
+    "@google/genai": "3.2.0",
+    "zod": "3.25.76"
+  }
+}
