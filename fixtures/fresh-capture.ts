@@ -11,30 +11,32 @@ export async function geometry(page: Page) {
   return page.evaluate(() => {
     const helpers = {
       visible(el: Element) {
-      const r = el.getBoundingClientRect(),
-        s = getComputedStyle(el);
-      return (
-        r.width > 0 &&
-        r.height > 0 &&
-        r.bottom > 0 &&
-        r.top < innerHeight &&
-        r.right > 0 &&
-        r.left < innerWidth &&
-        s.visibility === "visible" &&
-        s.display !== "none"
-      );
+        const r = el.getBoundingClientRect(),
+          s = getComputedStyle(el);
+        return (
+          r.width > 0 &&
+          r.height > 0 &&
+          r.bottom > 0 &&
+          r.top < innerHeight &&
+          r.right > 0 &&
+          r.left < innerWidth &&
+          s.visibility === "visible" &&
+          s.display !== "none"
+        );
       },
       rect(el: Element) {
-      const r = el.getBoundingClientRect();
-      return {
-        x: Math.round(r.x),
-        y: Math.round(r.y),
-        width: Math.round(r.width),
-        height: Math.round(r.height),
-      };
+        const r = el.getBoundingClientRect();
+        return {
+          x: Math.round(r.x),
+          y: Math.round(r.y),
+          width: Math.round(r.width),
+          height: Math.round(r.height),
+        };
       },
     };
-    const elements = Array.from(document.querySelectorAll("body *")).filter(helpers.visible);
+    const elements = Array.from(document.querySelectorAll("body *")).filter(
+      helpers.visible,
+    );
     const textContainers = elements
       .filter((el) =>
         Array.from(el.childNodes).some(
