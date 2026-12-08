@@ -9,7 +9,8 @@ export const hash = (b: Buffer | string) =>
   createHash("sha256").update(b).digest("hex");
 export async function geometry(page: Page) {
   return page.evaluate(() => {
-    const visible = (el: Element) => {
+    const helpers = {
+      visible(el: Element) {
       const r = el.getBoundingClientRect(),
         s = getComputedStyle(el);
       return (
@@ -22,11 +23,8 @@ export async function geometry(page: Page) {
         s.visibility === "visible" &&
         s.display !== "none"
       );
-    };
-    const elements = Array.from(document.querySelectorAll("body *")).filter(
-      visible,
-    );
-    const rect = (el: Element) => {
+      },
+      rect(el: Element) {
       const r = el.getBoundingClientRect();
       return {
         x: Math.round(r.x),
@@ -34,7 +32,9 @@ export async function geometry(page: Page) {
         width: Math.round(r.width),
         height: Math.round(r.height),
       };
+      },
     };
+    const elements = Array.from(document.querySelectorAll("body *")).filter(helpers.visible);
     const textContainers = elements
       .filter((el) =>
         Array.from(el.childNodes).some(
@@ -46,7 +46,7 @@ export async function geometry(page: Page) {
         return {
           tag: el.tagName,
           text: (el.textContent ?? "").slice(0, 250),
-          ...rect(el),
+          ...helpers.rect(el),
           clientWidth: el.clientWidth,
           clientHeight: el.clientHeight,
           scrollWidth: el.scrollWidth,
@@ -61,16 +61,16 @@ export async function geometry(page: Page) {
         ["fixed", "sticky"].includes(getComputedStyle(el).position),
       )
       .map((el) => ({
-        ...rect(el),
+        ...helpers.rect(el),
         text: (el.textContent ?? "").slice(0, 250),
         controls: Array.from(el.querySelectorAll("button,a,[role=button]"))
-          .filter(visible)
+          .filter(helpers.visible)
           .map((c) => ({
             text: (c.getAttribute("aria-label") ?? c.textContent ?? "").slice(
               0,
               100,
             ),
-            ...rect(c),
+            ...helpers.rect(c),
           })),
       }));
     const controls = elements
@@ -86,7 +86,7 @@ export async function geometry(page: Page) {
             0,
             100,
           ),
-          ...rect(el),
+          ...helpers.rect(el),
           centerCovered: hit !== null && !el.contains(hit),
         };
       });
