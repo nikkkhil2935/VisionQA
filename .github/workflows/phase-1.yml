@@ -1,0 +1,60 @@
+name: Phase 1 parallel verification
+on:
+  push:
+    branches: [phase-1]
+    paths-ignore:
+      - "docs/**"
+      - "**/*.md"
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: phase-one-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/phase-1'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Format initial development commit
+        if: github.event_name == 'push' && contains(github.event.head_commit.message, '[format-phase1]')
+        run: |
+          pnpm format
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -u
+          if ! git diff --cached --quiet; then
+            git commit -m "style: format Phase 1 initial development"
+            git push origin HEAD:phase-1
+          fi
+      - run: git rev-parse HEAD
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm test:integration
+      - name: Offline CLI smoke
+        run: |
+          printf '<main><h1>Offline fixture</h1><p>Capture test</p></main>' > /tmp/visionqa-fixture.html
+          pnpm capture --fixture /tmp/visionqa-fixture.html
+          if pnpm capture https://example.com; then
+            echo "Public capture must remain disabled until network isolation is verified"
+            exit 1
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: phase-one-offline-evidence
+          path: artifacts/capture
+          if-no-files-found: warn
+          retention-days: 14
