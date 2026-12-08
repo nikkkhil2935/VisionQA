@@ -21,10 +21,8 @@ describe("fixture contracts", () => {
       rows.filter((r) => r.mutation === "clean").length,
     ).toBeGreaterThanOrEqual(rows.length / 2);
     for (const row of rows) {
-      expect(
-        new Set(rows.filter((r) => r.group === row.group).map((r) => r.split))
-          .size,
-      ).toBe(1);
+      const group = rows.filter((r) => r.group === row.group);
+      expect(new Set(group.map((r) => r.split)).size).toBe(1);
       expect(renderFixture(row)).toBe(renderFixture(row));
     }
     expect(new Set(rows.map((r) => r.page)).size).toBe(5);
@@ -73,8 +71,7 @@ describe("Decisions contract", () => {
       parseDecision({ answers, usage }, questionKeys).probabilities.overlap,
     ).toBe(0.01);
     expect(() => parseDecision({ answers }, questionKeys)).toThrow();
-    expect(() =>
-      parseDecision({ answers: {}, usage }, questionKeys),
-    ).toThrow();
+    const missing = { answers: {}, usage };
+    expect(() => parseDecision(missing, questionKeys)).toThrow();
   });
 });
