@@ -21,6 +21,8 @@ jobs:
     timeout-minutes: 30
     permissions:
       contents: write
+    outputs:
+      tested_sha: ${{ steps.tested.outputs.sha }}
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -41,17 +43,38 @@ jobs:
             git push origin HEAD:phase-0
           fi
       - run: pnpm install --frozen-lockfile
+      - name: Format new remediation source (explicit maintenance push only)
+        if: github.event_name == 'push' && github.ref == 'refs/heads/phase-0' && contains(github.event.head_commit.message, '[format-remediation]')
+        run: |
+          pnpm format
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add fixtures evals packages tests
+          if ! git diff --cached --quiet; then
+            git commit -m "style: format Phase 0 remediation source"
+            git push origin HEAD:phase-0
+          fi
+      - id: tested
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm test:integration
       - run: pnpm fixtures:generate
+      - run: pnpm exec tsx fixtures/fresh-capture.ts
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: phase-zero-fixtures
           path: artifacts/fixtures
+          if-no-files-found: warn
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: phase-zero-fresh-fixtures
+          path: artifacts/fresh
           if-no-files-found: warn
           retention-days: 14
   live:
@@ -61,11 +84,14 @@ jobs:
       github.ref == 'refs/heads/phase-0' &&
       ((github.event_name == 'workflow_dispatch' && inputs.live) ||
       (github.event_name == 'push' &&
-      contains(github.event.head_commit.message, '[live-eval]')))
+      (contains(github.event.head_commit.message, '[live-eval]') ||
+      contains(github.event.head_commit.message, '[live-remediation]'))))
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.verify.outputs.tested_sha }}
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
@@ -79,13 +105,28 @@ jobs:
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: pnpm decisions:smoke artifacts/fixtures/landing-0-desktop-clean.png
-      - name: Live spike
+      - uses: actions/download-artifact@v4
+        with:
+          name: phase-zero-fresh-fixtures
+          path: artifacts/fresh
+      - uses: actions/cache/restore@v4
+        with:
+          path: artifacts/remediation/checkpoints
+          key: phase0-remediation-v2-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            phase0-remediation-v2-
+      - name: Live remediation
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-        run: pnpm eval
+        run: pnpm exec tsx evals/remediate.ts
+      - uses: actions/cache/save@v4
+        if: always()
+        with:
+          path: artifacts/remediation/checkpoints
+          key: phase0-remediation-v2-${{ github.run_id }}-${{ github.run_attempt }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: phase-zero-live-results
-          path: artifacts/eval
+          name: phase-zero-remediation-results
+          path: artifacts/remediation
           if-no-files-found: warn
