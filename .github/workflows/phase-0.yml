@@ -1,0 +1,86 @@
+name: Phase 0 verification
+on:
+  push:
+    branches: [phase-0]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      live:
+        description: Run paid/quota-consuming synthetic Gemini experiment
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: phase-zero-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+      - name: Generate initial lockfile and formatting on phase-0 only
+        if: github.event_name == 'push' && github.ref == 'refs/heads/phase-0'
+        shell: bash
+        run: |
+          if [ ! -f pnpm-lock.yaml ]; then
+            pnpm install --no-frozen-lockfile
+            pnpm format
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add pnpm-lock.yaml package.json tsconfig.json eslint.config.js pnpm-workspace.yaml fixtures evals packages tests README.md
+            git diff --cached --quiet || git commit -m "build: lock phase zero dependencies and format source"
+            git push origin HEAD:phase-0
+          fi
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm test:integration
+      - run: pnpm fixtures:generate
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: phase-zero-fixtures
+          path: artifacts/fixtures
+          if-no-files-found: warn
+          retention-days: 14
+  live:
+    needs: verify
+    if: github.event_name == 'workflow_dispatch' && inputs.live && github.ref == 'refs/heads/phase-0'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/download-artifact@v4
+        with:
+          name: phase-zero-fixtures
+          path: artifacts/fixtures
+      - name: Live smoke
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: pnpm decisions:smoke artifacts/fixtures/landing-0-desktop-clean.png
+      - name: Live spike
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: pnpm eval
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: phase-zero-live-results
+          path: artifacts/eval
+          if-no-files-found: warn
