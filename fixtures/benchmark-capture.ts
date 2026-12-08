@@ -230,7 +230,7 @@ export async function captureBenchmark(output = "artifacts/benchmark-v3") {
             animations: "disabled",
             caret: "hide",
           });
-          const path = c.id + "-crop-" + crops.length + ".png";
+          const path: string = c.id + "-crop-" + crops.length + ".png";
           await writeFile(resolve(output, path), crop);
           crops.push({ path, sha256: hash(crop), bounds });
         }
