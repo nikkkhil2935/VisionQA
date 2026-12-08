@@ -9,7 +9,7 @@ type Profile={width:number;height:number;name:string};
 export async function captureFixture(browser:Browser,html:string,root:string,viewport:Profile){
   if(html.length>500_000)throw new Error("Fixture size cap exceeded");
   const start=performance.now();
-  const ctx=await browser.newContext({viewport:{width:viewport.width,height:viewport.height},deviceScaleFactor:1,locale:"en-US",timezoneId:"UTC",hasTouch:viewport.name==="mobile",reducedMotion:"reduce",acceptDownloads:false,serviceWorkers:"block",userAgent:"VisionQA fixture capture/0.1"});
+  const ctx=await browser.newContext({viewport:{width:viewport.width,height:viewport.height},deviceScaleFactor:1,locale:"en-US",timezoneId:"UTC",hasTouch:viewport.name==="mobile",reducedMotion:"reduce",acceptDownloads:false,javaScriptEnabled:false,serviceWorkers:"block",userAgent:"VisionQA fixture capture/0.1"});
   const network:{url:string;method:string;type:string;reason:string}[]=[];
   const consoleLevels:string[]=[];
   let eventsTruncated=false;
