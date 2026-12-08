@@ -11,8 +11,8 @@
     "lint": "eslint . && prettier --check .",
     "format": "prettier --write .",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run tests/unit",
-    "test:integration": "vitest run tests/integration",
+    "test": "vitest run tests/unit tests/phase0.test.ts",
+    "test:integration": "vitest run tests/integration tests/browser.test.ts",
     "fixtures:generate": "tsx fixtures/generate.ts",
     "decisions:smoke": "tsx evals/smoke.ts",
     "eval": "tsx evals/spike.ts"
