@@ -5,8 +5,16 @@ export function retryable(error: unknown): boolean {
   if (typeof e.status === "number") {
     return e.status === 429 || (e.status >= 500 && e.status <= 599);
   }
-  return ["RateLimitError", "APIConnectionError", "APIConnectionTimeoutError", "TimeoutError", "AbortError"].includes(e.name ?? "") ||
-    ["ECONNRESET", "ETIMEDOUT", "EAI_AGAIN"].includes(e.code ?? "");
+  return (
+    [
+      "RateLimitError",
+      "APIConnectionError",
+      "APIConnectionTimeoutError",
+      "TimeoutError",
+      "AbortError",
+    ].includes(e.name ?? "") ||
+    ["ECONNRESET", "ETIMEDOUT", "EAI_AGAIN"].includes(e.code ?? "")
+  );
 }
 export class AttemptFailure extends Error {
   constructor(public readonly attempts: Attempt[]) {
@@ -31,10 +39,14 @@ export async function retry<T>(
       const e = error as { status?: number; name?: string };
       attempts.push({
         elapsedMs: performance.now() - start,
-        error: typeof e?.status === "number" ? String(e.status) : e?.name ?? "unknown",
+        error:
+          typeof e?.status === "number"
+            ? String(e.status)
+            : (e?.name ?? "unknown"),
       });
       if (i === 2 || !retryable(error)) throw new AttemptFailure(attempts);
-      const base = e?.status === 429 || e?.name === "RateLimitError" ? 30000 : 2000;
+      const base =
+        e?.status === 429 || e?.name === "RateLimitError" ? 30000 : 2000;
       await sleep(base * 2 ** i + Math.floor(random() * 1000));
     }
   }

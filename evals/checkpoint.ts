@@ -10,10 +10,18 @@ export const resultSchema = z.object({
   cost: z.number().finite().nonnegative(),
 });
 export type JudgeResult = z.infer<typeof resultSchema>;
-const attemptSchema = z.object({ elapsedMs: z.number().finite().nonnegative(), error: z.string().nullable() });
-const savedSchema = z.object({ key: z.string(), value: resultSchema.nullable(), attempts: z.array(attemptSchema) });
+const attemptSchema = z.object({
+  elapsedMs: z.number().finite().nonnegative(),
+  error: z.string().nullable(),
+});
+const savedSchema = z.object({
+  key: z.string(),
+  value: resultSchema.nullable(),
+  attempts: z.array(attemptSchema),
+});
 export type Saved = z.infer<typeof savedSchema>;
-export const digest = (data: unknown) => createHash("sha256").update(JSON.stringify(data)).digest("hex");
+export const digest = (data: unknown) =>
+  createHash("sha256").update(JSON.stringify(data)).digest("hex");
 export async function checkpoint(
   dir: string,
   identity: unknown,
