@@ -49,7 +49,8 @@ export function hostnameOf(url: URL) {
 export function canonicalUrl(input: string) {
   if (
     input.length > 4096 ||
-    /[\s\\\u0000-\u001f\u007f]/u.test(input) ||
+    /[\s\\]/u.test(input) ||
+    Array.from(input).some((c) => c.charCodeAt(0) < 32 || c.charCodeAt(0) === 127) ||
     !/^https?:\/\//i.test(input)
   )
     throw new Error("Invalid HTTP(S) URL");
