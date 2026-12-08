@@ -1,20 +1,48 @@
 import { bugs, freshScenarios, type FreshScenario } from "./fresh.ts";
 export const benchmarkCases = (): FreshScenario[] =>
-  freshScenarios().map(c => ({ ...c, id: c.id.replace(/^v2-/, "v3-"), group: c.group.replace(/^v2-/, "v3-") }));
+  freshScenarios().map((c) => ({
+    ...c,
+    id: c.id.replace(/^v2-/, "v3-"),
+    group: c.group.replace(/^v2-/, "v3-"),
+  }));
 
 const copy = {
-  landing: ["Find a better route", "Plan your trip", "Explore flexible train passes and regional connections for your upcoming journey."],
-  product: ["Compact field camera", "Add to basket", "A weather-resistant camera with manual controls, a rechargeable battery and a protective travel case."],
-  cart: ["Check your order", "Review delivery", "Your selected equipment is ready to ship. Review availability and the delivery address."],
-  checkout: ["Where should we deliver?", "Confirm delivery", "Provide a complete address so that the carrier can deliver your package securely."],
-  article: ["Making a small workshop useful", "Save article", "Choose tools carefully and arrange the workbench to keep your workspace comfortable and safe."],
+  landing: [
+    "Find a better route",
+    "Plan your trip",
+    "Explore flexible train passes and regional connections for your upcoming journey.",
+  ],
+  product: [
+    "Compact field camera",
+    "Add to basket",
+    "A weather-resistant camera with manual controls, a rechargeable battery and a protective travel case.",
+  ],
+  cart: [
+    "Check your order",
+    "Review delivery",
+    "Your selected equipment is ready to ship. Review availability and the delivery address.",
+  ],
+  checkout: [
+    "Where should we deliver?",
+    "Confirm delivery",
+    "Provide a complete address so that the carrier can deliver your package securely.",
+  ],
+  article: [
+    "Making a small workshop useful",
+    "Save article",
+    "Choose tools carefully and arrange the workbench to keep your workspace comfortable and safe.",
+  ],
 } as const;
 const regions = ["Harbour", "Summit", "Riverside", "Orchard"];
 export function benchmarkHtml(c: FreshScenario) {
   const [title, action, description] = copy[c.page];
   const heldout = c.split === "heldout";
   const region = regions[bugs.indexOf(c.pairedBug)]!;
-  const brand = (heldout ? "Aster" : "Cobalt") + " " + region + (c.variant ? " Studio" : " Works");
+  const brand =
+    (heldout ? "Aster" : "Cobalt") +
+    " " +
+    region +
+    (c.variant ? " Studio" : " Works");
   const color = c.variant ? "#763b28" : "#154b76";
   const isClip = c.bug === "clipping";
   const isOverlap = c.bug === "overlap";
@@ -41,14 +69,54 @@ export function benchmarkHtml(c: FreshScenario) {
     .dialog button+button{margin-left:8px}
     @media(max-width:680px){main{display:block;padding:12px}.content{padding:16px}aside{margin-top:12px}header{padding:14px}nav{gap:6px}}
   `;
-  const lead = '<p class="' + (isClip && !c.variant ? "trim" : ellipsis ? "trim-line" : "") + '">' + description + "</p>";
-  const text = isClip && c.variant ? '<div class="trim">' + lead + "</div>" : lead;
-  const main = '<main><section class="content"><h1>' + title + '</h1>' +
-    (isOverlap ? '<div class="conflict">Reserved for members today</div>' : "") +
-    text + (c.page === "checkout" ? '<label>Street address<input></label>' : "") +
-    '<button type="button">' + action + '</button><p class="note">Service information for ' + brand + '.</p></section>' +
-    '<aside><div class="illustration" aria-hidden="true"></div><h2>' + (heldout ? "Additional information" : "Good to know") + '</h2><p>Compare your options before you make a decision.</p></aside></main>';
-  const header = heldout ? '<header><nav>Discover · Help</nav><strong>' + brand + '</strong></header>' : '<header><strong>' + brand + '</strong><nav>Explore · Contact</nav></header>';
-  const modal = popup ? '<div class="veil"><section class="dialog" role="dialog" aria-modal="true"><h2>' + (heldout ? "Access your account" : "Join our community") + '</h2><p>Sign in to continue using this service.</p><button>Sign in</button>' + (dismiss ? '<button aria-label="Dismiss dialog">Not now</button>' : "") + '</section></div>' : "";
-  return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>' + title + '</title>' + (isBroken ? "" : "<style>" + styles + "</style>") + "</head><body>" + header + main + modal + "</body></html>";
+  const lead =
+    '<p class="' +
+    (isClip && !c.variant ? "trim" : ellipsis ? "trim-line" : "") +
+    '">' +
+    description +
+    "</p>";
+  const text =
+    isClip && c.variant ? '<div class="trim">' + lead + "</div>" : lead;
+  const main =
+    '<main><section class="content"><h1>' +
+    title +
+    "</h1>" +
+    (isOverlap
+      ? '<div class="conflict">Reserved for members today</div>'
+      : "") +
+    text +
+    (c.page === "checkout" ? "<label>Street address<input></label>" : "") +
+    '<button type="button">' +
+    action +
+    '</button><p class="note">Service information for ' +
+    brand +
+    ".</p></section>" +
+    '<aside><div class="illustration" aria-hidden="true"></div><h2>' +
+    (heldout ? "Additional information" : "Good to know") +
+    "</h2><p>Compare your options before you make a decision.</p></aside></main>";
+  const header = heldout
+    ? "<header><nav>Discover · Help</nav><strong>" +
+      brand +
+      "</strong></header>"
+    : "<header><strong>" +
+      brand +
+      "</strong><nav>Explore · Contact</nav></header>";
+  const modal = popup
+    ? '<div class="veil"><section class="dialog" role="dialog" aria-modal="true"><h2>' +
+      (heldout ? "Access your account" : "Join our community") +
+      "</h2><p>Sign in to continue using this service.</p><button>Sign in</button>" +
+      (dismiss ? '<button aria-label="Dismiss dialog">Not now</button>' : "") +
+      "</section></div>"
+    : "";
+  return (
+    '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>' +
+    title +
+    "</title>" +
+    (isBroken ? "" : "<style>" + styles + "</style>") +
+    "</head><body>" +
+    header +
+    main +
+    modal +
+    "</body></html>"
+  );
 }
