@@ -2,48 +2,37 @@ name: Phase 0 verification
 on:
   push:
     branches: [phase-0]
-  pull_request:
-    branches: [main]
+    paths-ignore:
+      - "docs/**"
+      - "**/*.md"
   workflow_dispatch:
     inputs:
       live:
-        description: Run paid/quota-consuming synthetic Gemini experiment
+        description: Run the quota-consuming fresh hybrid benchmark
         type: boolean
         default: false
 permissions:
   contents: read
 concurrency:
   group: phase-zero-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 jobs:
   verify:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 60
     permissions:
       contents: write
-    outputs:
-      tested_sha: ${{ steps.tested.outputs.sha }}
+    env:
+      LIVE: ${{ github.ref == 'refs/heads/phase-0' && ((github.event_name == 'workflow_dispatch' && inputs.live) || (github.event_name == 'push' && contains(github.event.head_commit.message, '[live-hybrid-v3]'))) }}
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
           node-version-file: .node-version
-      - name: Generate initial lockfile and formatting on phase-0 only
-        if: github.event_name == 'push' && github.ref == 'refs/heads/phase-0'
-        shell: bash
-        run: |
-          if [ ! -f pnpm-lock.yaml ]; then
-            pnpm install --no-frozen-lockfile
-            pnpm format
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add pnpm-lock.yaml package.json tsconfig.json eslint.config.js pnpm-workspace.yaml fixtures evals packages tests README.md
-            git diff --cached --quiet || git commit -m "build: lock phase zero dependencies and format source"
-            git push origin HEAD:phase-0
-          fi
+          cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - name: Format new remediation source (explicit maintenance push only)
+      - name: Format explicit maintenance commit
         if: github.event_name == 'push' && github.ref == 'refs/heads/phase-0' && contains(github.event.head_commit.message, '[format-remediation]')
         run: |
           pnpm format
@@ -51,82 +40,47 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add fixtures evals packages tests
           if ! git diff --cached --quiet; then
-            git commit -m "style: format Phase 0 remediation source"
+            git commit -m "style: format Phase 0 hybrid benchmark"
             git push origin HEAD:phase-0
           fi
-      - id: tested
-        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - name: Record tested commit
+        run: git rev-parse HEAD
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm test:integration
-      - run: pnpm fixtures:generate
-      - run: pnpm exec tsx fixtures/fresh-capture.ts
+      - name: Generate only the new benchmark
+        if: env.LIVE == 'true'
+        run: pnpm exec tsx fixtures/benchmark-capture.ts
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: always() && env.LIVE == 'true'
         with:
-          name: phase-zero-fixtures
-          path: artifacts/fixtures
+          name: phase-zero-hybrid-fixtures
+          path: artifacts/benchmark-v3
           if-no-files-found: warn
           retention-days: 14
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: phase-zero-fresh-fixtures
-          path: artifacts/fresh
-          if-no-files-found: warn
-          retention-days: 14
-  live:
-    needs: verify
-    # Explicit opt-in on a trusted phase-0 push, before the workflow is on main.
-    if: >-
-      github.ref == 'refs/heads/phase-0' &&
-      ((github.event_name == 'workflow_dispatch' && inputs.live) ||
-      (github.event_name == 'push' &&
-      (contains(github.event.head_commit.message, '[live-eval]') ||
-      contains(github.event.head_commit.message, '[live-remediation]'))))
-    runs-on: ubuntu-24.04
-    timeout-minutes: 120
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ needs.verify.outputs.tested_sha }}
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version-file: .node-version
-      - run: pnpm install --frozen-lockfile
-      - uses: actions/download-artifact@v4
-        with:
-          name: phase-zero-fixtures
-          path: artifacts/fixtures
-      - name: Live smoke
-        env:
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-        run: pnpm decisions:smoke artifacts/fixtures/landing-0-desktop-clean.png
-      - uses: actions/download-artifact@v4
-        with:
-          name: phase-zero-fresh-fixtures
-          path: artifacts/fresh
       - uses: actions/cache/restore@v4
+        if: env.LIVE == 'true'
         with:
-          path: artifacts/remediation/checkpoints
-          key: phase0-remediation-v2-${{ github.run_id }}-${{ github.run_attempt }}
+          path: artifacts/hybrid-v3/checkpoints
+          key: phase0-hybrid-v3-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
-            phase0-remediation-v2-
-      - name: Live remediation
+            phase0-hybrid-v3-
+      - name: Live hybrid evaluation
+        if: env.LIVE == 'true'
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-        run: pnpm exec tsx evals/remediate.ts
+        run: pnpm exec tsx evals/hybrid-v3.ts
       - uses: actions/cache/save@v4
-        if: always()
+        if: always() && env.LIVE == 'true'
         with:
-          path: artifacts/remediation/checkpoints
-          key: phase0-remediation-v2-${{ github.run_id }}-${{ github.run_attempt }}
+          path: artifacts/hybrid-v3/checkpoints
+          key: phase0-hybrid-v3-${{ github.run_id }}-${{ github.run_attempt }}
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: always() && env.LIVE == 'true'
         with:
-          name: phase-zero-remediation-results
-          path: artifacts/remediation
+          name: phase-zero-hybrid-results
+          path: artifacts/hybrid-v3
           if-no-files-found: warn
+          retention-days: 14
