@@ -68,3 +68,18 @@ All selected full-page held-out variants above have zero missing answers. Popup 
 2. Inspect and independently label screenshots, including clipping, intentional ellipsis and overlap cases. Add diverse fresh grouped holdout examples; report positive support, no threshold selection on held-out data.
 3. Follow PRD pivot: test a structured-output generative Gemini fallback for clipping and blocking popup, with tight visual crops/DOM evidence where appropriate; keep Decisions for triage. Re-evaluate on untouched holdout and record actual cost/latency. Do not call deterministic geometry a proven AI fallback. Retain all prior tests.
 4. Verify all original gate criteria, manual visual review and regression CI before merge/tag or Phase 1 implementation. Current overall gate FAIL; no merge or tag authorized by the PRD.
+
+## Remediation evaluation — run 48047975887 (8 December 2026)
+
+Run https://github.com/nikkkhil2935/VisionQA/actions/runs/48047975887. Previous remediation run 48047366500 passed 17 unit and 3 integration tests but failed CLI fresh capture with `__name is not defined`; no live requests ran. Commit efc58fe76832824e078a1a4e58e4c4af32fada7e repaired browser callback serialization. Latest verify job passed including fresh fixture generation; smoke passed; live remediation completed all 160 scenarios and exited 1 due to failed accuracy gate. Downloaded artifact 16162364838 and independently inspected summary.json and all 160 rows in rows.json. Fresh fixture artifact 16161872178 available; manual visual review is not verified and remains a blocker.
+
+| Question | Judge | Threshold | Held-out TP / FP / TN / FN | Precision | Recall | Decision |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Overlap | gemini-decision-1 | 0.73 | 9 / 4 / 66 / 1 | 69.23% | 90% | BLOCKED |
+| Clipping | gemini-3.5-flash-lite | 0.5 | 10 / 9 / 61 / 0 | 52.63% | 100% | BLOCKED |
+| Broken layout | gemini-decision-1 | 0.51 | 8 / 3 / 67 / 2 | 72.73% | 80% | BLOCKED |
+| Blocking popup | gemini-3.5-flash-lite | 0.5 | 10 / 0 / 70 / 0 | 100% | 100% | PIVOT VALIDATED on synthetic set |
+
+Each held-out question has 10 positives and 70 negatives; no missing predictions. Clipping also failed tuning (45.45% precision, 100% recall). Retry/checkpoint evidence: 320 unique logical calls, 343 attempts, 23 transient failures (22 HTTP 503 and 1 TimeoutError), all recovered; zero missing response objects. 456,453 recorded input tokens, 3,513 recorded output tokens; cumulative request elapsed 1,139,631.034 ms, mean 3,322.54 ms per attempt including failures, excluding pacing/backoff; paid-equivalent $0.1144288 (not invoice; failed-call usage unknown). Smoke separate. These synthetic metrics are not production estimates.
+
+False-positive analysis from held-out rows: overlap confused four clipping examples; broken layout confused three overlap examples; clipping confused five overlap examples and four clean intentional-ellipsis examples. Need independent visual inspection to confirm ground truth; these are associations, not proven visual causes. Do not optimize on this now-observed holdout or reclassify labels merely to pass. Proposed next step: refine candidate geometry and explicit exclusions on tuning-only cases, use targeted image crops, compare fallback judges for overlap/broken layout if needed, retain successful popup judge, and lock a newly generated independent holdout before evaluation. No new paid evaluation initiated by this report. Phase 0 overall FAIL; no merge/tag or Phase 1 implementation.
