@@ -15,7 +15,8 @@
     "test:integration": "vitest run tests/integration tests/browser.test.ts",
     "fixtures:generate": "tsx fixtures/generate.ts",
     "decisions:smoke": "tsx evals/smoke.ts",
-    "eval": "tsx evals/spike.ts"
+    "eval": "tsx evals/spike.ts",
+    "capture": "tsx packages/capture/src/cli.ts"
   },
   "devDependencies": {
     "@eslint/js": "9.39.1",
